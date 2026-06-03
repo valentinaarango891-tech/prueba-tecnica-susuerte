@@ -216,6 +216,98 @@ curl -X POST http://127.0.0.1:8000/api/tiquetes \
 curl http://127.0.0.1:8000/api/usuarios/1/tiquetes
 ```
 
+### Flujos completos paso a paso
+
+A continuacion los **9 flujos** que cubren toda la matriz HTTP. Si los corres
+en orden veras la tabla de cumplimiento completa.
+
+#### Flujo 1: tiquete creado correctamente (201)
+1. Abre la UI: http://127.0.0.1:8000/app.html
+2. Escribe `usuario_id = 1`, `monto = 1000`.
+3. Click en **Registrar tiquete**.
+4. **Esperado:** mensaje verde "Tiquete #N creado correctamente. Saldo restante: $149.000,00".
+5. **Verificacion BD:** `mysql -u root susuerte -e "SELECT id, nombre, saldo FROM usuarios WHERE id=1"` debe mostrar `150000 - 1000 = 149000`.
+6. El tiquete aparece en la lista inferior con badge naranja **pendiente**.
+
+#### Flujo 2: JSON invalido (400)
+```bash
+curl -i -X POST http://127.0.0.1:8000/api/tiquetes \
+  -H "Content-Type: application/json" -d 'esto no es json'
+```
+**Esperado:** `HTTP/1.1 400` + `"errors": ["El cuerpo de la peticion no es un JSON valido."]`.
+
+#### Flujo 3: campos faltantes (400)
+```bash
+curl -i -X POST http://127.0.0.1:8000/api/tiquetes \
+  -H "Content-Type: application/json" -d '{}'
+```
+**Esperado:** `400` + lista con `"El campo 'usuario_id' es requerido."` y `"El campo 'monto' es requerido."`.
+
+#### Flujo 4: tipos invalidos (400)
+```bash
+curl -i -X POST http://127.0.0.1:8000/api/tiquetes \
+  -H "Content-Type: application/json" \
+  -d '{"usuario_id":"abc","monto":-10}'
+```
+**Esperado:** `400` con errores de tipo y rango.
+
+#### Flujo 5: usuario inexistente (404) — desde la UI
+1. UI → `usuario_id = 999`, `monto = 100` → Registrar.
+2. **Esperado:** mensaje amarillo "El usuario 999 no existe en el sistema."
+
+#### Flujo 6: saldo insuficiente (422) — demuestra el ROLLBACK
+1. UI → `usuario_id = 5` (Sofia, saldo $0), `monto = 100` → Registrar.
+2. **Esperado:** mensaje amarillo "Saldo insuficiente: saldo actual 0.00, monto solicitado 100.00."
+3. **Verificacion BD del rollback:** `mysql -u root susuerte -e "SELECT saldo FROM usuarios WHERE id=5; SELECT COUNT(*) FROM tiquetes WHERE usuario_id=5"` debe mostrar `saldo=0` y `COUNT=0`. Nada quedo aplicado.
+
+#### Flujo 7: listar tiquetes (GET 200)
+```bash
+curl http://127.0.0.1:8000/api/usuarios/1/tiquetes | python3 -m json.tool
+```
+**Esperado:** `200` + objeto con `usuario`, `tiquetes[]` (mas recientes primero) y `meta.total`.
+
+#### Flujo 8: GET con usuario inexistente (404)
+```bash
+curl -i http://127.0.0.1:8000/api/usuarios/999/tiquetes
+```
+**Esperado:** `HTTP/1.1 404` con `"code": "NOT_FOUND"`.
+
+#### Flujo 9: idempotencia (200 sin doble cobro) — Parte 6
+```bash
+# 1er request: crea el tiquete y descuenta saldo
+curl -i -X POST http://127.0.0.1:8000/api/tiquetes \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: demo-key-001" \
+  -d '{"usuario_id":2,"monto":100}'
+
+# Verifica saldo de Juan Pablo (id=2):
+mysql -u root susuerte -e "SELECT saldo FROM usuarios WHERE id=2"
+
+# 2do request CON LA MISMA KEY: NO debe cobrar de nuevo
+curl -i -X POST http://127.0.0.1:8000/api/tiquetes \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: demo-key-001" \
+  -d '{"usuario_id":2,"monto":100}'
+
+# El saldo debe ser EL MISMO que despues del 1er request:
+mysql -u root susuerte -e "SELECT saldo FROM usuarios WHERE id=2"
+```
+**Esperado:** 1er = `HTTP/1.1 201`, 2do = `HTTP/1.1 200` + `"idempotent_replay": true`. El saldo cambia una sola vez.
+
+### Test de carga del seed (verifica que la BD esta lista)
+```bash
+mysql -u root susuerte -e "SELECT COUNT(*) AS usuarios FROM usuarios; SELECT COUNT(*) AS tiquetes FROM tiquetes;"
+# Esperado: usuarios=5, tiquetes=10 (recien cargado el seed)
+```
+
+### Resetear la BD a estado inicial
+Si quieres volver al seed limpio en cualquier momento:
+```bash
+mysql -u root -e "DROP DATABASE susuerte;"
+mysql -u root < sql/001_schema.sql
+mysql -u root < sql/002_seed.sql
+```
+
 ---
 
 ## API
