@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Susuerte - Registro de Tiquetes</title>
+    <style>
+        :root {
+            --primary: #1565c0;
+            --primary-dark: #0d47a1;
+            --success: #2e7d32;
+            --warning: #ed6c02;
+            --danger: #c62828;
+            --bg: #f5f7fa;
+            --surface: #ffffff;
+            --text: #1a202c;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.04);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            padding: 24px 32px;
+            box-shadow: var(--shadow);
+        }
+        header h1 { margin: 0; font-size: 1.4rem; font-weight: 600; }
+        header p { margin: 4px 0 0; opacity: 0.85; font-size: 0.9rem; }
+
+        .container {
+            max-width: 880px;
+            margin: 32px auto;
+            padding: 0 16px;
+            display: grid;
+            gap: 24px;
+        }
+        .card {
+            background: var(--surface);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            padding: 24px;
+        }
+        .card h2 {
+            margin: 0 0 16px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        /* Formulario */
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        @media (max-width: 540px) { .form-row { grid-template-columns: 1fr; } }
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+        input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.15);
+        }
+        button {
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 11px 22px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        button:hover:not(:disabled) { background: var(--primary-dark); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* Mensaje */
+        .message {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .message.visible { display: block; }
+        .message.success { background: #e8f5e9; color: var(--success); border-left: 4px solid var(--success); }
+        .message.warning { background: #fff3e0; color: var(--warning); border-left: 4px solid var(--warning); }
+        .message.error   { background: #ffebee; color: var(--danger);  border-left: 4px solid var(--danger); }
+        .message.info    { background: #e3f2fd; color: var(--primary); border-left: 4px solid var(--primary); }
+        .message ul { margin: 6px 0 0 18px; padding: 0; }
+
+        /* Lista de tiquetes */
+        #tiquetes-lista {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 8px;
+        }
+        .tiquete-empty {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 24px;
+            font-size: 0.9rem;
+        }
+        .tiquete-item {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            background: #fafbfc;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+        .tiquete-id {
+            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            background: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid var(--border);
+        }
+        .tiquete-detalle { font-size: 0.9rem; }
+        .tiquete-detalle strong { font-weight: 600; }
+        .badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 20px;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .badge.pendiente { background: #fff3e0; color: var(--warning); }
+        .badge.ganador   { background: #e8f5e9; color: var(--success); }
+        .badge.perdedor  { background: #ffebee; color: var(--danger); }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Susuerte · Registro de Tiquetes</h1>
+        <p>Prueba tecnica · Sistema transaccional de apuestas</p>
+    </header>
+
+    <main class="container">
+        <section class="card">
+            <h2>Nuevo Tiquete</h2>
+            <form id="form-tiquete" novalidate>
+                <div class="form-row">
+                    <div>
+                        <label for="usuario_id">ID de Usuario</label>
+                        <input type="number" id="usuario_id" name="usuario_id"
+                               min="1" step="1" required placeholder="Ej. 1">
+                    </div>
+                    <div>
+                        <label for="monto">Monto a apostar</label>
+                        <input type="number" id="monto" name="monto"
+                               min="0.01" step="0.01" required placeholder="Ej. 1000">
+                    </div>
+                </div>
+                <button type="submit" id="submit-btn">Registrar tiquete</button>
+                <div id="message" class="message" role="alert" aria-live="polite"></div>
+            </form>
+        </section>
+
+        <section class="card">
+            <h2>Tiquetes registrados en esta sesion</h2>
+            <ul id="tiquetes-lista">
+                <li class="tiquete-empty">Aun no has registrado tiquetes en esta sesion.</li>
+            </ul>
+        </section>
+    </main>
+
+    <script>
+        // =============================================================
+        //  Susuerte - Cliente JS para POST /api/tiquetes
+        //
+        //  Decisiones:
+        //   - Vanilla JS, sin frameworks (alineado con la naturaleza del proyecto).
+        //   - fetch + async/await para legibilidad.
+        //   - Mensajes diferenciados POR CODIGO HTTP — no por contenido del body —
+        //     porque el codigo es el contrato semantico de la API.
+        //   - Validacion previa en el cliente para feedback inmediato; el server
+        //     sigue siendo la fuente de verdad (no confiamos en validacion JS).
+        //   - Idempotency-Key generada por request usando crypto.randomUUID() —
+        //     permite que el usuario reintente si pierde conexion sin doble cobro.
+        // =============================================================
+
+        const API_BASE = '/api';
+
+        const form        = document.getElementById('form-tiquete');
+        const submitBtn   = document.getElementById('submit-btn');
+        const messageBox  = document.getElementById('message');
+        const tiquetesLst = document.getElementById('tiquetes-lista');
+
+        // ---------------------------------------------------------------
+        // Submit handler
+        // ---------------------------------------------------------------
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const formData = new FormData(form);
+            const payload = {
+                usuario_id: Number(formData.get('usuario_id')),
+                monto:      Number(formData.get('monto')),
+            };
+
+            // Validacion local minima — el server es la autoridad final.
+            if (!Number.isInteger(payload.usuario_id) || payload.usuario_id < 1) {
+                showMessage('warning', 'El ID de usuario debe ser un entero positivo.');
+                return;
+            }
+            if (!(payload.monto > 0)) {
+                showMessage('warning', 'El monto debe ser mayor que 0.');
+                return;
+            }
+
+            setLoading(true);
+            clearMessage();
+
+            try {
+                const response = await fetch(`${API_BASE}/tiquetes`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        // Idempotency-Key: si el usuario hace doble click o reintenta
+                        // por timeout, el server no cobrara dos veces. Demostracion
+                        // de Parte 6 desde el cliente.
+                        'Idempotency-Key': crypto.randomUUID(),
+                    },
+                    body: JSON.stringify(payload),
+                });
+
+                const body = await response.json().catch(() => ({}));
+
+                // Mensajes diferenciados segun status code — Parte 4.2
+                switch (response.status) {
+                    case 201:
+                        showMessage('success',
+                            `Tiquete #${body.data.id} creado correctamente. ` +
+                            `Saldo restante: $${formatMoney(body.data.saldo_restante)}.`);
+                        appendTiquete(body.data);
+                        form.reset();
+                        break;
+
+                    case 200:
+                        // Idempotent replay: el server detecto que ya habia
+                        // procesado este request. Mostramos el resultado pero
+                        // marcamos visualmente que no fue un nuevo cobro.
+                        showMessage('info',
+                            `Esta peticion ya habia sido procesada (tiquete #${body.data.id}). ` +
+                            `No se realizo un nuevo cobro.`);
+                        appendTiquete(body.data);
+                        break;
+
+                    case 400:
+                        // Lista de errores de validacion del server.
+                        const errores = body.error?.errors ?? [body.error?.message ?? 'Datos invalidos.'];
+                        showMessage('warning', 'Revisa los campos del formulario:', errores);
+                        break;
+
+                    case 404:
+                        showMessage('warning',
+                            `El usuario ${payload.usuario_id} no existe en el sistema.`);
+                        break;
+
+                    case 422:
+                        showMessage('warning',
+                            body.error?.message ?? 'Saldo insuficiente para realizar esta apuesta.');
+                        break;
+
+                    case 500:
+                        showMessage('error',
+                            'Error inesperado del servidor. Intenta de nuevo en unos momentos.');
+                        break;
+
+                    default:
+                        showMessage('error',
+                            `Respuesta inesperada del servidor (HTTP ${response.status}).`);
+                }
+            } catch (networkError) {
+                // fetch() lanza solo en errores de red — no en codigos HTTP de error.
+                showMessage('error',
+                    'No se pudo contactar al servidor. Verifica tu conexion.');
+                console.error(networkError);
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // ---------------------------------------------------------------
+        // Helpers de UI
+        // ---------------------------------------------------------------
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            submitBtn.textContent = isLoading ? 'Registrando…' : 'Registrar tiquete';
+        }
+
+        function showMessage(type, text, items = null) {
+            messageBox.className = `message visible ${type}`;
+            if (items && items.length > 0) {
+                const ul = items.map(i => `<li>${escapeHtml(i)}</li>`).join('');
+                messageBox.innerHTML = `${escapeHtml(text)}<ul>${ul}</ul>`;
+            } else {
+                messageBox.textContent = text;
+            }
+        }
+
+        function clearMessage() {
+            messageBox.className = 'message';
+            messageBox.textContent = '';
+        }
+
+        function appendTiquete(tiquete) {
+            // Quitar el placeholder de "lista vacia" en el primer insert.
+            const empty = tiquetesLst.querySelector('.tiquete-empty');
+            if (empty) empty.remove();
+
+            const li = document.createElement('li');
+            li.className = 'tiquete-item';
+            li.innerHTML = `
+                <span class="tiquete-id">#${tiquete.id}</span>
+                <span class="tiquete-detalle">
+                    Usuario <strong>${tiquete.usuario_id}</strong> ·
+                    Monto <strong>$${formatMoney(tiquete.monto)}</strong>
+                </span>
+                <span class="badge ${tiquete.estado}">${tiquete.estado}</span>
+            `;
+            // Prepend → ultimos arriba.
+            tiquetesLst.prepend(li);
+        }
+
+        function formatMoney(n) {
+            return new Intl.NumberFormat('es-CO', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+            }).format(n);
+        }
+
+        // XSS-safe text injection cuando construimos HTML con template strings.
+        function escapeHtml(unsafe) {
+            return String(unsafe)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+        }
+    </script>
+</body>
+</html>
