@@ -70,17 +70,31 @@ prueba-tecnica-susuerte/
 
 ### Requisitos
 
-| Herramienta | Version |
-|---|---|
-| PHP        | >= 8.2 (testeado en 8.5) |
-| Composer   | >= 2.0 |
-| MySQL      | >= 8.0 (o MariaDB 10.5+) |
+| Herramienta | Version | Verificar con |
+|---|---|---|
+| PHP        | >= 8.2 (testeado en 8.5)   | `php -v` |
+| Composer   | >= 2.0                     | `composer --version` |
+| MySQL      | >= 8.0 (o MariaDB 10.5+)   | `mysql --version` |
 
-### Pasos
+### Instalar las dependencias del sistema (si no las tienes)
+
+**macOS (Homebrew):**
+```bash
+brew install php composer mysql
+brew services start mysql      # arrancar MySQL como servicio en background
+```
+
+**Ubuntu/Debian:**
+```bash
+sudo apt update
+sudo apt install -y php8.2-cli php8.2-mysql php8.2-mbstring php8.2-xml composer mysql-server
+sudo systemctl start mysql
+```
+
+### Pasos del proyecto
 
 ```bash
-# 1. Clonar el repositorio
-git clone <url-del-repo> prueba-tecnica-susuerte
+# 1. Entrar al directorio del proyecto
 cd prueba-tecnica-susuerte
 
 # 2. Instalar dependencias PHP (solo dev: PHPUnit)
@@ -88,14 +102,29 @@ composer install
 
 # 3. Crear archivo .env desde la plantilla
 cp .env.example .env
-# Editar .env con las credenciales de tu MySQL
+# Si tu MySQL local usa root SIN password, no necesitas editar nada.
+# Si usa password, edita .env y ajusta DB_PASSWORD=tu_password.
 
 # 4. Cargar schema y datos de prueba
-mysql -u root -p < sql/001_schema.sql
-mysql -u root -p < sql/002_seed.sql
+mysql -u root < sql/001_schema.sql      # crea BD 'susuerte' + tablas
+mysql -u root < sql/002_seed.sql        # inserta 5 usuarios + 10 tiquetes
 ```
 
-> En MySQL local sin password puedes correr directamente: `mysql -u root < sql/001_schema.sql`
+> Si tu MySQL requiere password, agrega `-p` y te lo pedira:
+> `mysql -u root -p < sql/001_schema.sql`
+
+### Datos de prueba ya cargados
+
+Tras el seed tienes estos usuarios para probar la API y la UI:
+
+| ID | Nombre | Saldo inicial | Escenario sugerido |
+|---|---|---|---|
+| 1 | Ana Maria Gomez    | 150 000 | 201 OK (saldo amplio) |
+| 2 | Juan Pablo Rios    |  50 000 | 201 OK / probar idempotencia |
+| 3 | Carolina Mejia     | 300 000 | 201 OK (mayor saldo) |
+| 4 | Luis Fernando Paz  |     500 | 422 saldo insuficiente con monto > 500 |
+| 5 | Sofia Restrepo     |       0 | 422 saldo insuficiente con cualquier monto |
+| 999 | (no existe) | — | 404 usuario no encontrado |
 
 ---
 
@@ -124,6 +153,16 @@ location / {
     try_files $uri $uri/ /index.php?$query_string;
 }
 ```
+
+### Problemas comunes
+
+| Sintoma | Causa | Solucion |
+|---|---|---|
+| `RuntimeException: No se pudo establecer conexion a la base de datos` | MySQL no esta corriendo o las credenciales del `.env` no coinciden. | `brew services start mysql` (macOS) o `sudo systemctl start mysql` (Linux). Verificar `DB_USER` y `DB_PASSWORD` en `.env`. |
+| `Address already in use` al ejecutar `composer serve` | El puerto 8000 esta ocupado por otro proceso. | Cambiar el puerto: `php -S 127.0.0.1:8001 -t public` y abrir la UI en `:8001/app.html`. |
+| `Table 'susuerte.usuarios' doesn't exist` | El schema no se cargo. | Re-ejecutar `mysql -u root < sql/001_schema.sql && mysql -u root < sql/002_seed.sql`. |
+| `composer: command not found` | Composer no esta instalado. | Ver seccion "Instalar las dependencias del sistema". |
+| Los tests pasan pero la UI muestra 500 | Tipico que el `.env` no apunta a la BD correcta o MySQL no esta arriba. | Verificar `mysql -u root -e "SHOW DATABASES" | grep susuerte`. |
 
 ---
 
