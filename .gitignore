@@ -1,0 +1,33 @@
+# Dependencias
+/vendor/
+composer.lock
+
+# Variables de entorno y credenciales
+.env
+.env.local
+*.pem
+*.key
+
+# Logs
+*.log
+/logs/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores / IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# PHPUnit
+.phpunit.result.cache
+/coverage/
+/.phpunit.cache/
+
+# Build / temporales
+/tmp/
+/cache/
